@@ -47,7 +47,7 @@ public class ProyectoOrganizadorTareas extends JFrame {
         SwingUtilities.invokeLater(() -> {
             try { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()); }
             catch (Exception ignored) { }
-            new ProyectoOrganizadorTareas().setVisible(true);
+            new VentanaLogin().setVisible(true);
         });
     }
 
@@ -110,6 +110,8 @@ public class ProyectoOrganizadorTareas extends JFrame {
         lateral.add(botonMenu("  Nueva tarea", this::registrarTarea));
         lateral.add(Box.createVerticalStrut(12));
         lateral.add(botonMenu("  ¿Cómo usar?", this::mostrarAyuda));
+        lateral.add(Box.createVerticalStrut(12));
+        lateral.add(botonMenu("  Cerrar sesión", this::cerrarSesion));
         lateral.add(Box.createVerticalGlue());
         JLabel pie = new JLabel("  SC-250  |  Java + Swing");
         pie.setForeground(new Color(184, 201, 234));
@@ -131,6 +133,17 @@ public class ProyectoOrganizadorTareas extends JFrame {
         boton.addActionListener(e -> accion.run());
         return boton;
     }
+    
+    private void cerrarSesion() {
+    int opcion = JOptionPane.showConfirmDialog(this,
+            "¿Querés cerrar tu sesión?", "Cerrar sesión",
+            JOptionPane.YES_NO_OPTION);
+    if (opcion == JOptionPane.YES_OPTION) {
+        Autenticacion.cerrarSesion();
+        new VentanaLogin().setVisible(true);
+        dispose();
+    }
+}
 
     private JPanel crearContenido() {
         JPanel contenido = new JPanel(new BorderLayout(0, 19));
