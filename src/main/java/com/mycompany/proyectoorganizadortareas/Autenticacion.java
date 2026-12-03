@@ -4,7 +4,6 @@ import java.sql.SQLException;
 
 public class Autenticacion {
 
-
     private static Usuario usuarioActivo;
 
     private Autenticacion() {
@@ -32,33 +31,36 @@ public class Autenticacion {
 
     public static void cerrarSesion() {
         usuarioActivo = null;
+        ConexionBD.limpiarUsuarioIdActivo();
     }
 
-    public static String registrarUsuario(String nombreUsuario,
-            String nombreCompleto, String correo,
+    public static String registrarUsuario(String nombreUsuario, String correo,
             String contrasena, String confirmacion) throws SQLException {
-        if (nombreUsuario.isBlank() || nombreCompleto.isBlank()) {
-            return "El usuario y el nombre completo son obligatorios.";
+        String usuarioLimpio = nombreUsuario == null ? "" : nombreUsuario.trim();
+        String correoLimpio = correo == null ? "" : correo.trim();
+        String clave = contrasena == null ? "" : contrasena;
+        String claveConfirmacion = confirmacion == null ? "" : confirmacion;
+
+        if (usuarioLimpio.isBlank()) {
+            return "El nombre de usuario es obligatorio.";
         }
-        if (nombreUsuario.trim().length() < 3) {
+        if (usuarioLimpio.length() < 3) {
             return "El usuario debe tener al menos 3 caracteres.";
         }
-        if (!correo.isBlank() && !correo.contains("@")) {
+        if (!correoLimpio.isBlank() && !correoLimpio.contains("@")) {
             return "El correo no es válido.";
         }
-        if (contrasena.length() < 6) {
+        if (clave.length() < 6) {
             return "La contraseña debe tener al menos 6 caracteres.";
         }
-        if (!contrasena.equals(confirmacion)) {
+        if (!clave.equals(claveConfirmacion)) {
             return "Las contraseñas no coinciden.";
         }
-        if (RepositorioUsuarios.existe(nombreUsuario.trim())) {
+        if (RepositorioUsuarios.existe(usuarioLimpio)) {
             return "Ese nombre de usuario ya existe.";
         }
-        RepositorioUsuarios.registrar(nombreUsuario.trim(),
-                nombreCompleto.trim(), correo.trim(), contrasena);
+
+        RepositorioUsuarios.registrar(usuarioLimpio, correoLimpio, clave);
         return null;
     }
 }
-    
-

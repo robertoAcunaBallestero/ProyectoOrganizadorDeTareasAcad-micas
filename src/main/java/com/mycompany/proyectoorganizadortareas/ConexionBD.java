@@ -6,7 +6,7 @@ import java.sql.SQLException;
 
 /**
  * Administra la conexión JDBC hacia SQL Server (OrganizadorTareasDB)
- * y el usuario de sesión activo para el futuro módulo de login.
+ * y el usuario de sesión activo para la aplicación.
  */
 public final class ConexionBD {
 
@@ -22,8 +22,7 @@ public final class ConexionBD {
     // Desactivada para conectarse mediante la cuenta SQL creada
     private static final boolean USAR_AUTENTICACION_WINDOWS = false;
 
-    // Usuario por defecto (admin -> UsuarioId = 1) hasta que se integre el login
-    private static int usuarioIdActivo = 1;
+    private static int usuarioIdActivo = 0;
 
     private ConexionBD() {
     }
@@ -51,10 +50,18 @@ public final class ConexionBD {
         return usuarioIdActivo;
     }
 
+    public static boolean hayUsuarioActivo() {
+        return usuarioIdActivo > 0;
+    }
+
     public static void setUsuarioIdActivo(int usuarioId) {
         if (usuarioId <= 0) {
             throw new IllegalArgumentException("El ID de usuario debe ser mayor que cero.");
         }
         usuarioIdActivo = usuarioId;
+    }
+
+    public static void limpiarUsuarioIdActivo() {
+        usuarioIdActivo = 0;
     }
 }

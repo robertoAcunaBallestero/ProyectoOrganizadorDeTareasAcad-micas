@@ -7,10 +7,12 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.Instant;
 
 public class RepositorioUsuarios {
-    
+
     private RepositorioUsuarios() {
     }
 
@@ -31,9 +33,9 @@ public class RepositorioUsuarios {
 
     public static Usuario validar(String nombreUsuario, String contrasena)
             throws SQLException {
-        String sql = "SELECT UsuarioId, NombreUsuario, NombreCompleto, Correo "
+        String sql = "SELECT UsuarioId, NombreUsuario, Correo "
                 + "FROM dbo.Usuarios "
-                + "WHERE NombreUsuario = ? AND ContrasenaHash = ? AND Activo = 1";
+                + "WHERE NombreUsuario = ? AND PasswordHash = ? AND Activo = 1";
         try (Connection conexion = ConexionBD.obtenerConexion();
                 PreparedStatement consulta = conexion.prepareStatement(sql)) {
             consulta.setString(1, nombreUsuario);
@@ -43,7 +45,6 @@ public class RepositorioUsuarios {
                     return new Usuario(
                             resultado.getInt("UsuarioId"),
                             resultado.getString("NombreUsuario"),
-                            resultado.getString("NombreCompleto"),
                             resultado.getString("Correo"));
                 }
             }
@@ -62,23 +63,22 @@ public class RepositorioUsuarios {
         }
     }
 
-    public static void registrar(String nombreUsuario, String nombreCompleto,
-            String correo, String contrasena) throws SQLException {
+    public static void registrar(String nombreUsuario, String correo,
+            String contrasena) throws SQLException {
         String sql = "INSERT INTO dbo.Usuarios "
-                + "(NombreUsuario, NombreCompleto, Correo, ContrasenaHash) "
-                + "VALUES (?, ?, ?, ?)";
+                + "(NombreUsuario, Correo, PasswordHash, Activo, FechaCreacion) "
+                + "VALUES (?, ?, ?, 1, ?)";
         try (Connection conexion = ConexionBD.obtenerConexion();
                 PreparedStatement consulta = conexion.prepareStatement(sql)) {
             consulta.setString(1, nombreUsuario);
-            consulta.setString(2, nombreCompleto);
             if (correo == null || correo.isBlank()) {
-                consulta.setNull(3, Types.NVARCHAR);
+                consulta.setNull(2, Types.NVARCHAR);
             } else {
-                consulta.setString(3, correo);
+                consulta.setString(2, correo);
             }
-            consulta.setString(4, calcularHash(contrasena));
+            consulta.setString(3, calcularHash(contrasena));
+            consulta.setTimestamp(4, Timestamp.from(Instant.now()));
             consulta.executeUpdate();
         }
     }
-    
 }
