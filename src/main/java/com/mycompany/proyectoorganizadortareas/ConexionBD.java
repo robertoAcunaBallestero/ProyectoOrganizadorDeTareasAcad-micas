@@ -12,7 +12,7 @@ public final class ConexionBD {
 
     // Ajusta servidor, instancia o puerto según tu SQL Server local
     // Ejemplos: localhost:1433 o localhost\SQLEXPRESS
-    private static final String SERVIDOR = "localhost:1433";
+    private static final String SERVIDOR = "localhost:1435";
     private static final String BASE_DATOS = "OrganizadorTareasDB";
 
     // Credenciales de autenticación SQL Server

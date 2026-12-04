@@ -35,7 +35,7 @@ public class RepositorioUsuarios {
             throws SQLException {
         String sql = "SELECT UsuarioId, NombreUsuario, Correo "
                 + "FROM dbo.Usuarios "
-                + "WHERE NombreUsuario = ? AND PasswordHash = ? AND Activo = 1";
+                + "WHERE NombreUsuario = ? AND ContrasenaHash = ? AND Activo = 1";
         try (Connection conexion = ConexionBD.obtenerConexion();
                 PreparedStatement consulta = conexion.prepareStatement(sql)) {
             consulta.setString(1, nombreUsuario);
@@ -64,21 +64,29 @@ public class RepositorioUsuarios {
     }
 
     public static void registrar(String nombreUsuario, String correo,
-            String contrasena) throws SQLException {
-        String sql = "INSERT INTO dbo.Usuarios "
-                + "(NombreUsuario, Correo, PasswordHash, Activo, FechaCreacion) "
-                + "VALUES (?, ?, ?, 1, ?)";
-        try (Connection conexion = ConexionBD.obtenerConexion();
-                PreparedStatement consulta = conexion.prepareStatement(sql)) {
-            consulta.setString(1, nombreUsuario);
-            if (correo == null || correo.isBlank()) {
-                consulta.setNull(2, Types.NVARCHAR);
-            } else {
-                consulta.setString(2, correo);
-            }
-            consulta.setString(3, calcularHash(contrasena));
-            consulta.setTimestamp(4, Timestamp.from(Instant.now()));
-            consulta.executeUpdate();
+        String contrasena) throws SQLException {
+
+    String sql = "INSERT INTO dbo.Usuarios "
+            + "(NombreUsuario, NombreCompleto, Correo, "
+            + "ContrasenaHash, Activo, FechaCreacion) "
+            + "VALUES (?, ?, ?, ?, 1, ?)";
+
+    try (Connection conexion = ConexionBD.obtenerConexion();
+            PreparedStatement consulta = conexion.prepareStatement(sql)) {
+
+        consulta.setString(1, nombreUsuario);
+        consulta.setString(2, nombreUsuario);
+
+        if (correo == null || correo.isBlank()) {
+            consulta.setNull(3, Types.NVARCHAR);
+        } else {
+            consulta.setString(3, correo);
         }
+
+        consulta.setString(4, calcularHash(contrasena));
+        consulta.setTimestamp(5, Timestamp.from(Instant.now()));
+
+        consulta.executeUpdate();
     }
+}
 }
