@@ -6,6 +6,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,7 +19,45 @@ import java.util.Map;
  */
 public final class RepositorioSQLServer {
 
+    private static boolean esquemaVerificado = false;
+
     private RepositorioSQLServer() {
+    }
+
+    /**
+     * Agrega a dbo.Tareas las columnas de planificación si todavía no existen.
+     * Es idempotente: en bases ya migradas no hace nada.
+     * (El mismo script está en sql/migracion_planificacion.sql).
+     */
+    private static synchronized void asegurarEsquema(Connection cn) throws SQLException {
+        if (esquemaVerificado) {
+            return;
+        }
+        String ddl =
+                "IF COL_LENGTH('dbo.Tareas','HorasEstimadas') IS NULL "
+                + "ALTER TABLE dbo.Tareas ADD HorasEstimadas FLOAT NOT NULL "
+                + "CONSTRAINT DF_Tareas_HorasEstimadas DEFAULT 2; "
+                + "IF COL_LENGTH('dbo.Tareas','PesoPorcentaje') IS NULL "
+                + "ALTER TABLE dbo.Tareas ADD PesoPorcentaje FLOAT NOT NULL "
+                + "CONSTRAINT DF_Tareas_PesoPorcentaje DEFAULT 0; "
+                + "IF COL_LENGTH('dbo.Tareas','NotaObtenida') IS NULL "
+                + "ALTER TABLE dbo.Tareas ADD NotaObtenida FLOAT NULL;";
+        try (Statement st = cn.createStatement()) {
+            st.execute(ddl);
+        }
+        esquemaVerificado = true;
+    }
+
+    // Escribe horas, peso y nota desde el parámetro indicado.
+    private static void fijarPlanificacion(PreparedStatement ps, int indice, Tarea t)
+            throws SQLException {
+        ps.setDouble(indice, t.getHorasEstimadas());
+        ps.setDouble(indice + 1, t.getPesoPorcentaje());
+        if (t.getNotaObtenida() == null) {
+            ps.setNull(indice + 2, Types.FLOAT);
+        } else {
+            ps.setDouble(indice + 2, t.getNotaObtenida());
+        }
     }
 
     public static Organizador cargar() throws SQLException {
@@ -37,13 +76,15 @@ public final class RepositorioSQLServer {
 
         String sqlTareas =
                 "SELECT t.TareaId, t.MateriaId, t.Titulo, t.Descripcion, "
-                + "       t.FechaEntrega, t.Prioridad, t.Estado "
+                + "       t.FechaEntrega, t.Prioridad, t.Estado, "
+                + "       t.HorasEstimadas, t.PesoPorcentaje, t.NotaObtenida "
                 + "FROM dbo.Tareas t "
                 + "INNER JOIN dbo.Materias m ON m.MateriaId = t.MateriaId "
                 + "WHERE m.UsuarioId = ? "
                 + "ORDER BY t.TareaId ASC";
 
         try (Connection cn = ConexionBD.obtenerConexion()) {
+            asegurarEsquema(cn);
             try (PreparedStatement psMaterias = cn.prepareStatement(sqlMaterias)) {
                 psMaterias.setInt(1, usuarioId);
                 try (ResultSet rs = psMaterias.executeQuery()) {
@@ -72,8 +113,20 @@ public final class RepositorioSQLServer {
                         Prioridad prioridad = Prioridad.valueOf(rs.getString("Prioridad").trim());
                         EstadoTarea estado = EstadoTarea.valueOf(rs.getString("Estado").trim());
 
+                        double horas = rs.getDouble("HorasEstimadas");
+                        if (rs.wasNull() || !Tarea.horasValidas(horas)) {
+                            horas = Tarea.HORAS_POR_DEFECTO;
+                        }
+                        double peso = rs.getDouble("PesoPorcentaje");
+                        if (rs.wasNull() || !Tarea.pesoValido(peso)) {
+                            peso = 0.0;
+                        }
+                        double notaBD = rs.getDouble("NotaObtenida");
+                        Double nota = rs.wasNull() || !Tarea.notaValida(notaBD) ? null : notaBD;
+
                         organizador.restaurarTarea(
-                                id, titulo, descripcion, materia, prioridad, fechaEntrega, estado);
+                                id, titulo, descripcion, materia, prioridad, fechaEntrega, estado,
+                                horas, peso, nota);
                     }
                 }
             }
@@ -102,16 +155,19 @@ public final class RepositorioSQLServer {
                 + "INNER JOIN dbo.Materias m ON m.MateriaId = t.MateriaId "
                 + "WHERE m.UsuarioId = ?";
         String sqlInsertTarea =
-                "INSERT INTO dbo.Tareas (MateriaId, Titulo, Descripcion, FechaEntrega, Prioridad, Estado) "
-                + "VALUES (?, ?, ?, ?, ?, ?)";
+                "INSERT INTO dbo.Tareas (MateriaId, Titulo, Descripcion, FechaEntrega, Prioridad, Estado, "
+                + "HorasEstimadas, PesoPorcentaje, NotaObtenida) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         String sqlUpdateTarea =
                 "UPDATE dbo.Tareas "
-                + "SET MateriaId = ?, Titulo = ?, Descripcion = ?, FechaEntrega = ?, Prioridad = ?, Estado = ? "
+                + "SET MateriaId = ?, Titulo = ?, Descripcion = ?, FechaEntrega = ?, Prioridad = ?, Estado = ?, "
+                + "HorasEstimadas = ?, PesoPorcentaje = ?, NotaObtenida = ? "
                 + "WHERE TareaId = ?";
         String sqlDeleteTarea =
                 "DELETE FROM dbo.Tareas WHERE TareaId = ?";
 
         try (Connection cn = ConexionBD.obtenerConexion()) {
+            asegurarEsquema(cn);
             cn.setAutoCommit(false);
             try {
                 Map<Integer, String> materiasEnBD = new HashMap<>();
@@ -192,7 +248,8 @@ public final class RepositorioSQLServer {
                             ps.setDate(4, Date.valueOf(t.getFechaEntrega()));
                             ps.setString(5, t.getPrioridad().name());
                             ps.setString(6, t.getEstado().name());
-                            ps.setInt(7, t.getId());
+                            fijarPlanificacion(ps, 7, t);
+                            ps.setInt(10, t.getId());
                             ps.executeUpdate();
                         }
                     } else {
@@ -203,6 +260,7 @@ public final class RepositorioSQLServer {
                             ps.setDate(4, Date.valueOf(t.getFechaEntrega()));
                             ps.setString(5, t.getPrioridad().name());
                             ps.setString(6, t.getEstado().name());
+                            fijarPlanificacion(ps, 7, t);
                             ps.executeUpdate();
                         }
                     }

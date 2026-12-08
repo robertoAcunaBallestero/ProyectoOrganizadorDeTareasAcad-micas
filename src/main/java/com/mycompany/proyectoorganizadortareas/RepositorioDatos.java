@@ -65,6 +65,11 @@ public final class RepositorioDatos {
                 if (materia == null) {
                     throw new IllegalArgumentException("Materia de la tarea no encontrada");
                 }
+                double horas = Double.parseDouble(
+                        datos.getProperty(base + "horas", Double.toString(Tarea.HORAS_POR_DEFECTO)));
+                double peso = Double.parseDouble(datos.getProperty(base + "peso", "0"));
+                String textoNota = datos.getProperty(base + "nota", "");
+                Double nota = textoNota.isBlank() ? null : Double.valueOf(textoNota);
                 Tarea tarea = organizador.restaurarTarea(
                         id,
                         obligatorio(datos, base + "titulo"),
@@ -72,7 +77,8 @@ public final class RepositorioDatos {
                         materia,
                         Prioridad.valueOf(obligatorio(datos, base + "prioridad")),
                         LocalDate.parse(obligatorio(datos, base + "fecha")),
-                        EstadoTarea.valueOf(obligatorio(datos, base + "estado")));
+                        EstadoTarea.valueOf(obligatorio(datos, base + "estado")),
+                        horas, peso, nota);
                 if (tarea == null) {
                     throw new IllegalArgumentException("No fue posible recuperar una tarea");
                 }
@@ -112,6 +118,11 @@ public final class RepositorioDatos {
             datos.setProperty(base + "prioridad", tarea.getPrioridad().name());
             datos.setProperty(base + "estado", tarea.getEstado().name());
             datos.setProperty(base + "fecha", tarea.getFechaEntrega().toString());
+            datos.setProperty(base + "horas", Double.toString(tarea.getHorasEstimadas()));
+            datos.setProperty(base + "peso", Double.toString(tarea.getPesoPorcentaje()));
+            if (tarea.getNotaObtenida() != null) {
+                datos.setProperty(base + "nota", Double.toString(tarea.getNotaObtenida()));
+            }
         }
 
         Files.createDirectories(CARPETA);

@@ -16,6 +16,12 @@ public class Tarea {
     private EstadoTarea estado;
     private Materia materia;
 
+    // Datos de planificación inteligente (urgencia, carga semanal y nota).
+    public static final double HORAS_POR_DEFECTO = 2.0;
+    private double horasEstimadas = HORAS_POR_DEFECTO;
+    private double pesoPorcentaje = 0.0;
+    private Double notaObtenida; // null = todavía sin calificar
+
     public Tarea(int id, String titulo, String descripcion,
             Materia materia, Prioridad prioridad,
             LocalDate fechaEntrega) {
@@ -57,6 +63,54 @@ public class Tarea {
 
     public Materia getMateria() {
         return materia;
+    }
+
+    public double getHorasEstimadas() {
+        return horasEstimadas;
+    }
+
+    public double getPesoPorcentaje() {
+        return pesoPorcentaje;
+    }
+
+    public Double getNotaObtenida() {
+        return notaObtenida;
+    }
+
+    public static boolean horasValidas(double horas) {
+        return horas > 0 && horas <= 100;
+    }
+
+    public static boolean pesoValido(double peso) {
+        return peso >= 0 && peso <= 100;
+    }
+
+    public static boolean notaValida(Double nota) {
+        return nota == null || (nota >= 0 && nota <= 100);
+    }
+
+    public void setHorasEstimadas(double horas) {
+        if (!horasValidas(horas)) {
+            throw new IllegalArgumentException(
+                "Las horas estimadas deben ser mayores que 0 y no superar 100.");
+        }
+        this.horasEstimadas = horas;
+    }
+
+    public void setPesoPorcentaje(double peso) {
+        if (!pesoValido(peso)) {
+            throw new IllegalArgumentException(
+                "El peso debe estar entre 0 y 100.");
+        }
+        this.pesoPorcentaje = peso;
+    }
+
+    public void setNotaObtenida(Double nota) {
+        if (!notaValida(nota)) {
+            throw new IllegalArgumentException(
+                "La nota debe estar entre 0 y 100.");
+        }
+        this.notaObtenida = nota;
     }
 
     public void setTitulo(String titulo) {
@@ -104,4 +158,3 @@ public class Tarea {
             + "\nEstado: " + estado;
     }
 }
-

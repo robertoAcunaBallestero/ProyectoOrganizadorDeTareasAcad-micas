@@ -58,12 +58,26 @@ public class Organizador {
     // Recupera una tarea y su estado sin alterar las otras tareas.
     Tarea restaurarTarea(int id, String titulo, String descripcion, Materia materia,
             Prioridad prioridad, LocalDate fechaEntrega, EstadoTarea estado) {
+        return restaurarTarea(id, titulo, descripcion, materia, prioridad, fechaEntrega, estado,
+                Tarea.HORAS_POR_DEFECTO, 0.0, null);
+    }
+
+    // Variante que también recupera horas estimadas, peso y nota.
+    Tarea restaurarTarea(int id, String titulo, String descripcion, Materia materia,
+            Prioridad prioridad, LocalDate fechaEntrega, EstadoTarea estado,
+            double horas, double peso, Double nota) {
+        if (!planificacionValida(horas, peso, nota)) {
+            throw new IllegalArgumentException("Planificación guardada no válida");
+        }
         if (id <= 0 || buscarTarea(id) != null || materia == null || !materias.contains(materia)
                 || estado == null) {
             throw new IllegalArgumentException("Tarea guardada no válida");
         }
         Tarea tarea = new Tarea(id, titulo, descripcion, materia, prioridad, fechaEntrega);
         tarea.actualizarEstado(estado);
+        tarea.setHorasEstimadas(horas);
+        tarea.setPesoPorcentaje(peso);
+        tarea.setNotaObtenida(nota);
         tareas.add(tarea);
         materia.agregarTarea(tarea);
         siguienteIdTarea = Math.max(siguienteIdTarea, id + 1);
@@ -103,6 +117,24 @@ public class Organizador {
             Prioridad prioridad,
             LocalDate fechaEntrega) {
 
+        return registrarTarea(titulo, descripcion, materia, prioridad,
+            fechaEntrega, Tarea.HORAS_POR_DEFECTO, 0.0);
+    }
+
+    // Registra la tarea incluyendo su esfuerzo estimado y su peso en la nota.
+    public boolean registrarTarea(
+            String titulo,
+            String descripcion,
+            Materia materia,
+            Prioridad prioridad,
+            LocalDate fechaEntrega,
+            double horasEstimadas,
+            double pesoPorcentaje) {
+
+        if (!planificacionValida(horasEstimadas, pesoPorcentaje, null)) {
+            return false;
+        }
+
         if (titulo == null || titulo.isBlank()
                 || materia == null
                 || prioridad == null
@@ -119,6 +151,8 @@ public class Organizador {
             prioridad,
             fechaEntrega
         );
+        nueva.setHorasEstimadas(horasEstimadas);
+        nueva.setPesoPorcentaje(pesoPorcentaje);
 
         tareas.add(nueva);
         materia.agregarTarea(nueva);
@@ -173,6 +207,38 @@ public class Organizador {
         }
 
         return true;
+    }
+
+    // Modifica los datos y también la planificación (horas, peso y nota).
+    public boolean modificarTarea(
+            int id,
+            String titulo,
+            String descripcion,
+            Materia nuevaMateria,
+            Prioridad prioridad,
+            LocalDate fechaEntrega,
+            double horasEstimadas,
+            double pesoPorcentaje,
+            Double notaObtenida) {
+
+        if (!planificacionValida(horasEstimadas, pesoPorcentaje, notaObtenida)
+                || !modificarTarea(id, titulo, descripcion,
+                        nuevaMateria, prioridad, fechaEntrega)) {
+            return false;
+        }
+
+        Tarea tarea = buscarTarea(id);
+        tarea.setHorasEstimadas(horasEstimadas);
+        tarea.setPesoPorcentaje(pesoPorcentaje);
+        tarea.setNotaObtenida(notaObtenida);
+        return true;
+    }
+
+    private static boolean planificacionValida(
+            double horas, double peso, Double nota) {
+        return Tarea.horasValidas(horas)
+            && Tarea.pesoValido(peso)
+            && Tarea.notaValida(nota);
     }
 
     public boolean eliminarTarea(int id) {
